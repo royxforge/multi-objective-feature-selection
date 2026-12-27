@@ -94,6 +94,9 @@ class NSGA2FeatureHyperOptimizer:
         params: dict[str, float | int | str],
         seed: int,
         n_jobs: int,
+        n_classes: int | None = None,
+        *,
+        num_classes: int | None = None,
     ):
         classifier_name = str(params["classifier"])
 
@@ -121,16 +124,28 @@ class NSGA2FeatureHyperOptimizer:
             if not HAS_XGBOOST or XGBClassifier is None:
                 raise RuntimeError("xgboost is not available but xgboost classifier was requested.")
 
+            resolved_n_classes = num_classes if num_classes is not None else n_classes
+            resolved_n_classes = 2 if resolved_n_classes is None else max(int(resolved_n_classes), 2)
+            if resolved_n_classes <= 2:
+                objective = "binary:logistic"
+                eval_metric = "logloss"
+                extra_params: dict[str, Any] = {}
+            else:
+                objective = "multi:softprob"
+                eval_metric = "mlogloss"
+                extra_params = {"num_class": resolved_n_classes}
+
             return XGBClassifier(
                 n_estimators=int(params["n_estimators"]),
                 max_depth=int(params["max_depth"]),
                 learning_rate=float(params["learning_rate"]),
                 subsample=float(params["subsample"]),
                 colsample_bytree=float(params["colsample_bytree"]),
-                objective="binary:logistic",
-                eval_metric="logloss",
+                objective=objective,
+                eval_metric=eval_metric,
                 random_state=seed,
                 n_jobs=n_jobs,
+                **extra_params,
             )
 
         raise ValueError(f"Unsupported classifier: {classifier_name}")
@@ -205,7 +220,9 @@ class NSGA2FeatureHyperOptimizer:
 
     def _individual_cache_key(self, individual: list[float | int]) -> tuple[float | int, ...]:
         mask_key = tuple(int(g) for g in individual[: self._n_features])
-        hyper_key = tuple(round(float(g), 4) for g in individual[self._n_features :])
+        # Keep full precision: rounding hyperparameter genes to 4 decimals
+        # collapsed distinct individuals onto the same cached fitness.
+        hyper_key = tuple(float(g) for g in individual[self._n_features :])
         return mask_key + hyper_key
 
     def _evaluate(self, individual: list[float | int]) -> tuple[float, float]:
@@ -227,7 +244,13 @@ class NSGA2FeatureHyperOptimizer:
 
         X_selected = self._X[:, selected_indices]
         params = self._decode_hyperparameters(list(individual[self._n_features :]))
-        classifier = self.build_classifier(params=params, seed=self.config.seed, n_jobs=self.config.n_jobs)
+        n_classes = int(np.unique(self._y).size)
+        classifier = self.build_classifier(
+            params=params,
+            seed=self.config.seed,
+            n_jobs=self.config.n_jobs,
+            n_classes=n_classes,
+        )
 
         scores = cross_val_score(
             classifier,
@@ -236,10 +259,24 @@ class NSGA2FeatureHyperOptimizer:
             cv=self._cv,
             scoring="accuracy",
             n_jobs=self.config.n_jobs,
-            error_score=0.0,
+            error_score=np.nan,
         )
 
-        fitness = (float(np.mean(scores)), float(selected_count))
+        scores_array = np.asarray(scores, dtype=float)
+        if scores_array.size == 0 or not np.all(np.isfinite(scores_array)):
+            # A failed CV fit must not masquerade as 0% accuracy: use a
+            # finite worst-case score (below any valid accuracy in [0, 1])
+            # so NSGA-II can still compare and discard the individual.
+            self.logger.warning(
+                "Candidate evaluation failed for %d selected features (%s); penalizing accuracy as -1.0.",
+                selected_count,
+                params["classifier"],
+            )
+            accuracy = -1.0
+        else:
+            accuracy = float(np.mean(scores_array))
+
+        fitness = (accuracy, float(selected_count))
         self._evaluation_cache[cache_key] = fitness
         return fitness
 

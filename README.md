@@ -34,6 +34,7 @@
 - [Installation](#installation)
 - [Usage](#usage)
 - [Research Context](#research-context)
+- [Reliability and Security](#reliability-and-security)
 - [Citation](#citation)
 
 ---
@@ -274,6 +275,11 @@ NSGA-II (Deb et al., 2002) is one of the most cited multi-objective evolutionary
 ](https://github.com/royxforge/production-drift-detection) both operate on model outputs. Feature selection determines what goes into the model. These three projects form a coherent pipeline: select features carefully, monitor for drift, and quantify uncertainty in deployment. [Unified Time Series Foundation Model](https://github.com/royxforge/uniftsm) extends the same philosophy to time series foundation models, where the 15 meta-features used for model selection are a forecasting-specific analog of the feature economy question studied here.
 
 ---
+
+## Reliability and Security
+
+- XGBoost now selects binary or multiclass objectives from the actual class count; failed cross-validation receives an explicit penalty instead of appearing competitive.
+- Cache keys retain full floating-point precision, and Holm correction excludes non-finite p-values while undefined Wilcoxon tests remain undefined rather than falling back to a t-test.
 
 ## Citation
 

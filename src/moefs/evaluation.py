@@ -111,22 +111,25 @@ def paired_mean_difference_ci(
 
 
 def holm_adjusted_pvalues(p_values: np.ndarray) -> np.ndarray:
-    """Compute Holm-Bonferroni adjusted p-values."""
+    """Compute Holm-Bonferroni adjusted p-values.
+
+    Non-finite p-values are left as NaN and excluded from the correction
+    (they represent comparisons that could not be tested).
+    """
 
     p = np.asarray(p_values, dtype=float)
-    m = p.size
-    order = np.argsort(p)
-    sorted_p = p[order]
+    adjusted = np.full(p.shape, np.nan, dtype=float)
+    valid_indices = np.flatnonzero(np.isfinite(p))
+    m = int(valid_indices.size)
+    if m == 0:
+        return adjusted
 
-    adjusted_sorted = np.empty(m, dtype=float)
+    order = valid_indices[np.argsort(p[valid_indices], kind="stable")]
     running_max = 0.0
-    for index, p_value in enumerate(sorted_p):
-        candidate = (m - index) * p_value
+    for rank, index in enumerate(order):
+        candidate = (m - rank) * float(p[index])
         running_max = max(running_max, candidate)
-        adjusted_sorted[index] = min(running_max, 1.0)
-
-    adjusted = np.empty(m, dtype=float)
-    adjusted[order] = adjusted_sorted
+        adjusted[index] = min(running_max, 1.0)
     return adjusted
 
 
@@ -190,7 +193,10 @@ def compare_against_reference(
             except ValueError:
                 w_stat, w_p_value = float("nan"), float("nan")
 
-            raw_p_value = float(w_p_value if not np.isnan(w_p_value) else t_p_value)
+            # Use one consistent test (Wilcoxon) for the raw p-value and the
+            # shared Holm correction. Never mix in t-test p-values for rows
+            # where the Wilcoxon test is undefined.
+            raw_p_value = float(w_p_value) if np.isfinite(w_p_value) else float("nan")
 
             row.update(
                 {
@@ -206,8 +212,9 @@ def compare_against_reference(
                 }
             )
 
-            comparable_row_indices.append(len(rows))
-            comparable_p_values.append(raw_p_value)
+            if np.isfinite(raw_p_value):
+                comparable_row_indices.append(len(rows))
+                comparable_p_values.append(raw_p_value)
 
         rows.append(row)
 
