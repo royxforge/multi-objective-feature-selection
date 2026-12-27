@@ -84,6 +84,11 @@ Organize imports in the following order:
   pytest tests/ -v
   ```
 
+### Regression coverage
+
+Run `python -m pytest tests/ -v`, including `tests/test_audit_regressions.py` for classifier objectives, CV failure handling, cache precision, and statistical correction behavior.
+
+
 ## Pull Request Process
 
 1. Create a new branch from `main`:

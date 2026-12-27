@@ -122,6 +122,7 @@ def _nsga_permutation_stability(
             params=hyperparameters,
             seed=config.seed + fold_id,
             n_jobs=config.n_jobs,
+            n_classes=int(np.unique(y_train).size),
         )
         model.fit(X_selected[fold_train], y_train[fold_train])
 
@@ -243,6 +244,7 @@ def run_full_experiment(config: ExperimentConfig) -> tuple[pd.DataFrame, pd.Data
             params=evolution_result.best_hyperparameters,
             seed=config.seed,
             n_jobs=config.n_jobs,
+            n_classes=int(np.unique(y_train).size),
         )
         nsga_model.fit(X_train[:, selected_indices], y_train)
         nsga_predictions = nsga_model.predict(X_test[:, selected_indices])
