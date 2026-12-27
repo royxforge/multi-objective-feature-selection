@@ -38,7 +38,7 @@ uphold this code. Please report unacceptable behavior to royxforge@gmail.com.
 
 ### Prerequisites
 
-- Python 3.10+
+- Python 3.12+
 - pip
 
 ### Environment Setup

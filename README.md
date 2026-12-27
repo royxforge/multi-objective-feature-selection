@@ -2,7 +2,7 @@
 ### NSGA-II for Medical Tabular Data
 
 <p align="left">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?style=flat-square&logo=python&logoColor=white" />
   <img src="https://img.shields.io/badge/Algorithm-NSGA--II-14b8a6?style=flat-square" />
   <img src="https://img.shields.io/badge/Domain-Medical%20Tabular-f59e0b?style=flat-square" />
   <img src="https://img.shields.io/badge/Scikit--learn-F7931E?style=flat-square&logo=scikitlearn&logoColor=white" />
